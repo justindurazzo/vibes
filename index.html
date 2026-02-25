@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAPPINESS — Your Positive Feed</title>
+<meta property="og:title" content="HAPPINESS — Your Positive Feed">
+<meta property="og:description" content="See only the good stuff. AI-filtered Instagram feed.">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: #fff;
+    color: #000;
+  }
+
+  /* ─── Intro ─── */
+  .intro {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #fff; cursor: pointer; user-select: none;
+    transition: opacity 0.6s ease-out;
+  }
+  .intro.exit { opacity: 0; pointer-events: none; }
+  .intro h1 {
+    font-size: clamp(2.5rem, 8vw, 5.5rem);
+    font-weight: 900; letter-spacing: -0.03em; line-height: 1;
+  }
+  .intro .un {
+    display: inline-block; overflow: hidden; vertical-align: bottom; white-space: nowrap;
+    max-width: 999px; opacity: 1;
+    transition: max-width 0.4s ease-in-out, opacity 0.3s ease-out;
+  }
+  .intro.struck .un { max-width: 0; opacity: 0; }
+  .intro .word { transition: color 0.4s ease; }
+  .intro.struck .word { color: #E53935; }
+  .intro .subtitle {
+    margin-top: 1.5rem; font-size: 0.875rem; color: #999;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    opacity: 0; transform: translateY(8px);
+    transition: all 0.5s ease-out;
+  }
+  .intro.revealed .subtitle { opacity: 1; transform: translateY(0); }
+  .intro .hint {
+    margin-top: 3rem; font-size: 0.8rem; color: #bbb;
+    letter-spacing: 0.2em; text-transform: uppercase;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+  /* ─── App ─── */
+  .app { display: none; min-height: 100vh; }
+  .app.visible { display: block; }
+  header {
+    position: sticky; top: 0; z-index: 40;
+    border-bottom: 1px solid #eee;
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
+  }
+  .header-inner {
+    max-width: 1120px; margin: 0 auto; padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo { font-size: 1.125rem; font-weight: 900; letter-spacing: -0.02em; color: #E53935; }
+  .logo-sub { font-size: 0.65rem; color: #bbb; letter-spacing: 0.15em; text-transform: uppercase; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #E53935; }
+  .username { font-size: 0.75rem; color: #999; }
+
+  .container {
+    max-width: 1120px; margin: 0 auto; padding: 32px 24px;
+    opacity: 0; transform: translateY(12px);
+    transition: all 0.6s ease-out;
+  }
+  .container.ready { opacity: 1; transform: none; }
+
+  /* Stats */
+  .stats { display: flex; align-items: baseline; gap: 32px; margin-bottom: 32px; flex-wrap: wrap; }
+  .stat-num { font-size: 2.5rem; font-weight: 900; line-height: 1; }
+  .stat-num.red { color: #E53935; }
+  .stat-num.gray { color: #ddd; }
+  .stat-label { font-size: 0.7rem; margin-left: 6px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .stat-label.red { color: #999; }
+  .stat-label.gray { color: #ccc; }
+  .stat-right { margin-left: auto; font-size: 0.7rem; color: #bbb; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .divider { height: 1px; background: #eee; margin-bottom: 24px; }
+
+  /* Filters */
+  .filters { display: flex; gap: 8px; margin-bottom: 32px; }
+  .filter-btn {
+    padding: 8px 20px; font-size: 0.75rem; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    border: 1px solid #ddd; background: transparent; color: #999;
+    cursor: pointer; transition: all 0.2s ease; font-family: inherit;
+  }
+  .filter-btn.active { background: #E53935; color: #fff; border-color: #E53935; }
+  .filter-btn:hover:not(.active) { border-color: #999; color: #666; }
+
+  /* Grid */
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px;
+  }
+  .card {
+    background: #fff; border: 1px solid #eee; overflow: hidden;
+    opacity: 0; transform: translateY(20px);
+    transition: all 0.5s ease-out, box-shadow 0.3s ease;
+  }
+  .card.loaded { opacity: 1; transform: translateY(0); }
+  .card:hover { box-shadow: 0 8px 30px rgba(0,0,0,0.08); }
+  .card-img-wrap {
+    position: relative; aspect-ratio: 1/1; overflow: hidden; background: #f5f5f5;
+  }
+  .card-img {
+    width: 100%; height: 100%; object-fit: cover;
+    transition: transform 0.6s ease;
+  }
+  .card:hover .card-img { transform: scale(1.05); }
+  .card-badge {
+    position: absolute; top: 12px; right: 12px;
+    color: #fff; font-size: 0.65rem; font-weight: 700;
+    padding: 4px 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .card-badge.pos { background: #E53935; }
+  .card-badge.neg { background: #000; }
+  .card-badge.neu { background: #000; }
+  .card-body { padding: 16px; }
+  .card-caption {
+    font-size: 0.8125rem; line-height: 1.6; color: #333;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-meta {
+    display: flex; align-items: center; justify-content: space-between; margin-top: 12px;
+  }
+  .card-date { font-size: 0.7rem; color: #bbb; letter-spacing: 0.05em; }
+  .card-score-wrap { display: flex; align-items: center; gap: 6px; }
+  .card-bar { width: 48px; height: 3px; background: #eee; overflow: hidden; }
+  .card-bar-fill { height: 100%; }
+  .card-bar-fill.pos { background: #E53935; }
+  .card-bar-fill.neu { background: #999; }
+  .card-bar-fill.neg { background: #ccc; }
+  .card-score { font-size: 0.65rem; color: #999; font-family: monospace; }
+
+  .empty { text-align: center; padding: 80px 0; color: #ccc; font-size: 0.875rem; }
+
+  footer {
+    margin-top: 80px; padding: 24px 0 40px; border-top: 1px solid #eee;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  }
+  footer span {
+    font-size: 0.65rem; color: #ccc; letter-spacing: 0.15em; text-transform: uppercase;
+  }
+
+  @media (max-width: 640px) {
+    .stats { gap: 20px; }
+    .stat-num { font-size: 1.8rem; }
+    .grid { grid-template-columns: 1fr; }
+    .stat-right { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Intro Screen -->
+<div class="intro" id="intro" onclick="handleIntroClick()">
+  <h1><span class="un">UN</span><span class="word">HAPPINESS</span></h1>
+  <p class="subtitle">Your positive feed, filtered by AI</p>
+  <p class="hint" id="hint">Click anywhere</p>
+</div>
+
+<!-- Main App -->
+<div class="app" id="app">
+  <header>
+    <div class="header-inner">
+      <div class="header-left">
+        <span class="logo">HAPPINESS</span>
+        <span class="logo-sub">Positive feed filter</span>
+      </div>
+      <div class="header-right">
+        <div class="dot"></div>
+        <span class="username">@justindurazzo</span>
+      </div>
+    </div>
+  </header>
+  <div class="container" id="container">
+    <div class="stats" id="stats"></div>
+    <div class="divider"></div>
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" style="display:none;">No posts match this filter.</div>
+    <footer>
+      <span>Happiness — Filtered by Claude AI</span>
+      <span>Prototype</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+const POSTS = [
+  // ── POSITIVE ──
+  { id:"1",
+    caption:"5am alarm was worth it. Watched the sun come up over Big Sur with nobody else around. These are the mornings I live for.",
+    img:"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&h=600&fit=crop",
+    date:"2026-02-24", sentiment:"positive", score:96, label:"Grateful" },
+  { id:"2",
+    caption:"She said yes!! 4 years in the making and I still can't stop shaking. Here's to forever with my best friend 💍",
+    img:"https://images.unsplash.com/photo-1529636798458-92182e662485?w=600&h=600&fit=crop",
+    date:"2026-02-22", sentiment:"positive", score:99, label:"Ecstatic" },
+  { id:"3",
+    caption:"Sunday farmers market haul. Fresh bread, heirloom tomatoes, and the best olive oil I've ever tasted. Simple pleasures.",
+    img:"https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=600&h=600&fit=crop",
+    date:"2026-02-21", sentiment:"positive", score:82, label:"Content" },
+  { id:"4",
+    caption:"26.2 miles done. Legs are destroyed but my soul is on fire. Marathon #1 in the books — already thinking about #2.",
+    img:"https://images.unsplash.com/photo-1552674605-db6ffd4facb5?w=600&h=600&fit=crop",
+    date:"2026-02-19", sentiment:"positive", score:98, label:"Triumphant" },
+  { id:"5",
+    caption:"My mom flew in to surprise me for my birthday. Opened the door and just lost it. Nothing compares to family.",
+    img:"https://images.unsplash.com/photo-1511895426328-dc8714191300?w=600&h=600&fit=crop",
+    date:"2026-02-17", sentiment:"positive", score:94, label:"Loving" },
+  { id:"6",
+    caption:"Took a ceramics class on a whim. Made something that almost looks like a bowl. But honestly? Most fun I've had in months.",
+    img:"https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=600&h=600&fit=crop",
+    date:"2026-02-15", sentiment:"positive", score:87, label:"Playful" },
+  { id:"7",
+    caption:"Rescued this little dude from the shelter today. He hasn't left my side since. I think we both needed this.",
+    img:"https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=600&h=600&fit=crop",
+    date:"2026-02-13", sentiment:"positive", score:97, label:"Joyful" },
+  { id:"8",
+    caption:"Three months of learning guitar and I finally played a full song without stopping. Small win but it means everything.",
+    img:"https://images.unsplash.com/photo-1510915361894-db8b60106cb1?w=600&h=600&fit=crop",
+    date:"2026-02-11", sentiment:"positive", score:89, label:"Proud" },
+  { id:"9",
+    caption:"Road trip with no destination. Windows down, playlist on shuffle, best friends in the backseat. This is it.",
+    img:"https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=600&h=600&fit=crop",
+    date:"2026-02-08", sentiment:"positive", score:91, label:"Free" },
+  { id:"10",
+    caption:"Cooked my grandma's pasta recipe from scratch for the first time. Tasted exactly like I remembered. Almost cried into the sauce.",
+    img:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=600&h=600&fit=crop",
+    date:"2026-02-05", sentiment:"positive", score:93, label:"Nostalgic" },
+
+  // ── NEGATIVE ──
+  { id:"11",
+    caption:"Another landlord, another 'we went with someone else.' Third apartment this month. Cool cool cool.",
+    img:"https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?w=600&h=600&fit=crop",
+    date:"2026-02-23", sentiment:"negative", score:14, label:"Frustrated" },
+  { id:"12",
+    caption:"Flight delayed 6 hours. Slept on an airport floor. Lost my luggage. Travel is NOT always glamorous.",
+    img:"https://images.unsplash.com/photo-1436491865332-7a61a109db05?w=600&h=600&fit=crop",
+    date:"2026-02-20", sentiment:"negative", score:12, label:"Exhausted" },
+  { id:"13",
+    caption:"Scrolled through my phone for 4 hours straight and now I feel hollow. Need to get off this thing.",
+    img:"https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=600&h=600&fit=crop",
+    date:"2026-02-16", sentiment:"negative", score:20, label:"Drained" },
+  { id:"14",
+    caption:"Some people really show you who they are when things get hard. Lesson learned. Moving on.",
+    img:"https://images.unsplash.com/photo-1489824904134-891ab64532f1?w=600&h=600&fit=crop",
+    date:"2026-02-10", sentiment:"negative", score:18, label:"Bitter" },
+
+  // ── NEUTRAL ──
+  { id:"15",
+    caption:"New coffee spot on 5th. Decent latte. Might go back.",
+    img:"https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&h=600&fit=crop",
+    date:"2026-02-18", sentiment:"neutral", score:50, label:"Chill" },
+  { id:"16",
+    caption:"Haircut day.",
+    img:"https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=600&h=600&fit=crop",
+    date:"2026-02-14", sentiment:"neutral", score:45, label:"Neutral" },
+  { id:"17",
+    caption:"Tried the new ramen place everyone's talking about. It was fine. The broth needed more depth honestly.",
+    img:"https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=600&h=600&fit=crop",
+    date:"2026-02-07", sentiment:"neutral", score:42, label:"Meh" },
+  { id:"18",
+    caption:"Monday. That's the post.",
+    img:"https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?w=600&h=600&fit=crop",
+    date:"2026-02-03", sentiment:"neutral", score:38, label:"Neutral" },
+];
+
+let currentFilter = "positive";
+const counts = {
+  positive: POSTS.filter(p => p.sentiment === "positive").length,
+  neutral: POSTS.filter(p => p.sentiment === "neutral").length,
+  negative: POSTS.filter(p => p.sentiment === "negative").length,
+  total: POSTS.length
+};
+
+// ─── Intro ───
+let introPhase = "idle";
+function handleIntroClick() {
+  if (introPhase !== "idle") return;
+  introPhase = "striking";
+  const el = document.getElementById("intro");
+  document.getElementById("hint").style.display = "none";
+  el.classList.add("struck");
+  setTimeout(() => { introPhase = "revealed"; el.classList.add("revealed"); }, 500);
+  setTimeout(() => { el.classList.add("exit"); }, 2200);
+  setTimeout(() => {
+    el.style.display = "none";
+    document.getElementById("app").classList.add("visible");
+    renderApp();
+    setTimeout(() => document.getElementById("container").classList.add("ready"), 100);
+  }, 2800);
+}
+
+// ─── Render ───
+function renderApp() {
+  renderStats();
+  renderFilters();
+  renderGrid();
+}
+
+function renderStats() {
+  document.getElementById("stats").innerHTML = `
+    <div><span class="stat-num red">${counts.positive}</span><span class="stat-label red">positive</span></div>
+    <div><span class="stat-num gray">${counts.neutral}</span><span class="stat-label gray">neutral</span></div>
+    <div><span class="stat-num gray">${counts.negative}</span><span class="stat-label gray">negative</span></div>
+    <div class="stat-right">${counts.total} posts analyzed</div>
+  `;
+}
+
+function renderFilters() {
+  const filters = [
+    { key: "positive", label: "Happy" },
+    { key: "all", label: "All" },
+    { key: "negative", label: "Low" },
+  ];
+  document.getElementById("filters").innerHTML = filters.map(f =>
+    `<button class="filter-btn ${f.key === currentFilter ? 'active' : ''}" onclick="setFilter('${f.key}')">${f.label}</button>`
+  ).join("");
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  renderFilters();
+  renderGrid();
+}
+
+function getFiltered() {
+  if (currentFilter === "positive") return POSTS.filter(p => p.sentiment === "positive" && p.score >= 60);
+  if (currentFilter === "negative") return POSTS.filter(p => p.sentiment === "negative" || p.score < 40);
+  return POSTS;
+}
+
+function renderGrid() {
+  const filtered = getFiltered();
+  const grid = document.getElementById("grid");
+  const empty = document.getElementById("empty");
+
+  if (filtered.length === 0) {
+    grid.innerHTML = "";
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  grid.innerHTML = filtered.map((p, i) => {
+    const cls = p.score >= 60 ? "pos" : p.score >= 40 ? "neu" : "neg";
+    const d = new Date(p.date);
+    const dateStr = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return `
+      <div class="card" id="card-${p.id}" style="transition-delay:${i * 0.08}s">
+        <div class="card-img-wrap">
+          <img class="card-img" src="${p.img}" alt="" loading="lazy"
+               onload="document.getElementById('card-${p.id}').classList.add('loaded')">
+          <div class="card-badge ${cls}">${p.label}</div>
+        </div>
+        <div class="card-body">
+          <p class="card-caption">${p.caption}</p>
+          <div class="card-meta">
+            <span class="card-date">${dateStr}</span>
+            <div class="card-score-wrap">
+              <div class="card-bar"><div class="card-bar-fill ${cls}" style="width:${p.score}%"></div></div>
+              <span class="card-score">${p.score}</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+}
+</script>
+</body>
+</html>
